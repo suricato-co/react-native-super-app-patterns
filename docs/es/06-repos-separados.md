@@ -209,6 +209,8 @@ Para no depender de que alguien se acuerde, activa Renovate o Dependabot en los 
 
 El `getRemotes` que hace esto es el de [Ejecutar en dev](01-arquitectura.md#ejecutar-en-dev), en el capítulo 1. Con `LOCAL_REMOTES=cards pnpm start` en el host, la app carga `cards` del dev server del repo de tarjetas (puerto 9000), y `investments` de la carpeta publicada en el CDN.
 
+**Automatizando estos pasos.** [`suricato-host`](https://github.com/suricato-co/suricato-host) (paquete npm `@suricato-co/suricato-host`) ejecuta este flujo desde el repo de la mini app: clona el host en una caché, lo instala, levanta el dev server del host y el de la mini app, hace el `adb reverse` y solo recompila la app nativa cuando cambia el lado nativo.
+
 **Probando un SDK que todavía no salió.** Publica una versión de prueba (`3.0.0-beta.1`, con el tag `next`) e instálala en la mini app. Es más predecible que `pnpm link`, que suele duplicar `react` en `node_modules`.
 
 ## Resumen: monorepo vs repos separados

@@ -34,4 +34,4 @@ The official docs of Re.Pack, Module Federation and Redux explain each tool on i
 
 ## License
 
-MIT
+[MIT](LICENSE)

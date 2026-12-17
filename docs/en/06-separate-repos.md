@@ -209,6 +209,8 @@ And the fixes for people who still have APK 2? Each mini app repo keeps a `runti
 
 The `getRemotes` that does this is the one from [Running in dev](01-architecture.md#running-in-dev), in chapter 1. With `LOCAL_REMOTES=cards pnpm start` in the host, the app loads `cards` from the cards repo dev server (port 9000), and `investments` from the folder published in the CDN.
 
+**Automating these steps.** [`suricato-host`](https://github.com/suricato-co/suricato-host) (npm package `@suricato-co/suricato-host`) runs this flow from the mini app repo: it clones the host into a cache, installs it, starts the host and mini app dev servers, runs `adb reverse` and only rebuilds the native app when the native side changes.
+
 **Testing an SDK that has not shipped yet.** Publish a test version (`3.0.0-beta.1`, with the `next` tag) and install it in the mini app. It is more predictable than `pnpm link`, which often duplicates `react` in `node_modules`.
 
 ## Summary: monorepo vs separate repos

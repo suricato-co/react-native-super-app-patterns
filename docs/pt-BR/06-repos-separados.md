@@ -209,6 +209,8 @@ E as correções para quem ainda tem o APK 2? Cada repo de mini app mantém um b
 
 O `getRemotes` que faz isso é o de [Rodando em dev](01-arquitetura.md#rodando-em-dev), no capítulo 1. Com `LOCAL_REMOTES=cards pnpm start` no host, o app carrega o `cards` do dev server do repo de cartões (porta 9000), e o `investments` da pasta publicada no CDN.
 
+**Automatizando esses passos.** O [`suricato-host`](https://github.com/suricato-co/suricato-host) (pacote npm `@suricato-co/suricato-host`) roda esse fluxo a partir do repo do mini app: clona o host num cache, instala, sobe o dev server do host e o do mini app, faz o `adb reverse` e só recompila o app nativo quando o lado nativo muda.
+
 **Testando um SDK que ainda não saiu.** Publique uma versão de teste (`3.0.0-beta.1`, com a tag `next`) e instale no mini app. É mais previsível que `pnpm link`, que costuma duplicar o `react` no `node_modules`.
 
 ## Resumo: monorepo x repos separados
