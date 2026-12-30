@@ -1,4 +1,4 @@
-# 9. Reglas y checklist
+# 10. Reglas y checklist
 
 ## Reglas
 
@@ -13,6 +13,7 @@
 9. Si cambió la API del SDK, lo nativo o la forma de la store raíz → sube el `runtimeVersion`.
 10. Carga las mini apps con `lazy(() => import('cards/App'))` + `Suspense` + `ErrorBoundary` en el host, para que una falla de red no tumbe la app.
 11. Una mini app habla con otra por el SDK: action, selector o listener. Nunca importa, expone ni despacha por el nombre el duck de otra ([capítulo 8](08-comunicacion-entre-mini-apps.md)).
+12. El token solo vive en el cliente HTTP del SDK y en el Keychain del host, nunca en la store. La renovación vive en el `createApi` ([capítulo 9](09-renovacion-de-token.md)).
 
 ## Checklist antes del merge
 
@@ -27,6 +28,8 @@
 - [ ] ¿El dato global lo carga el host y las mini apps solo lo leen?
 - [ ] ¿Alguna mini app despacha una action de otra mini app, por import o por el string del `type`?
 - [ ] ¿El slice nuevo guarda datos del usuario? Entonces maneja el `loggedOut`.
+- [ ] ¿Algún thunk maneja el 401 o renueva el token por su cuenta?
+- [ ] ¿Algún slice guarda un token?
 - [ ] ¿El efecto que tiene que correr en todo logout (token, Keychain) está en el host, y no en una mini app?
 - [ ] ¿Algún archivo del SDK usa `@/` en vez de un import relativo?
 - [ ] ¿Algún alias apunta a la carpeta de otro paquete?
@@ -42,5 +45,6 @@
 | Funciona en dev, se rompe en producción | `requiredVersion` no definido (nadie avisa que la versión cambió) |
 | Después del logout, el siguiente usuario ve datos del anterior | El slice de la mini app no maneja `loggedOut` |
 | El botón Salir no hace nada después de reabrir la app | El logout vive en una mini app que no se cargó |
+| El usuario cae en el login sin motivo cuando varias pantallas cargan juntas | Renovaciones en paralelo con refresh token rotativo |
 | La app instalada se rompe tras el deploy de una mini app | la API del SDK cambió sin subir `runtimeVersion` |
 | La pestaña de la mini app cae en el `ErrorBoundary` solo en el emulador Android, en dev | Faltó `adb reverse tcp:<puerto> tcp:<puerto>` para el puerto de la mini app |

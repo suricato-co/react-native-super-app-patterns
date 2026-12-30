@@ -1,4 +1,4 @@
-# 9. Regras e checklist
+# 10. Regras e checklist
 
 ## Regras
 
@@ -13,6 +13,7 @@
 9. Mudou API do SDK, nativo ou forma da store raiz → sobe o `runtimeVersion`.
 10. Carregue mini apps com `lazy(() => import('cards/App'))` + `Suspense` + `ErrorBoundary` no host, para falha de rede não derrubar o app.
 11. Mini app fala com outro pelo SDK: action, seletor ou listener. Nunca importa, expõe ou despacha pelo nome o duck de outro ([capítulo 8](08-comunicacao-entre-mini-apps.md)).
+12. Token só no cliente HTTP do SDK e no Keychain do host, nunca na store. A renovação mora no `createApi` ([capítulo 9](09-renovacao-de-token.md)).
 
 ## Checklist antes do merge
 
@@ -27,6 +28,8 @@
 - [ ] Dado global é carregado pelo host e só lido pelos mini apps?
 - [ ] Algum mini app despacha uma action de outro mini app, por import ou pela string do `type`?
 - [ ] O slice novo guarda dado do usuário? Então ele trata o `loggedOut`.
+- [ ] Algum thunk trata o 401 ou renova o token sozinho?
+- [ ] Algum slice guarda token?
 - [ ] Efeito que precisa rodar em todo logout (token, Keychain) está no host, e não num mini app?
 - [ ] Algum arquivo do SDK usa `@/` em vez de import relativo?
 - [ ] Algum alias aponta para a pasta de outro pacote?
@@ -42,5 +45,6 @@
 | Funciona em dev, quebra em produção | `requiredVersion` não definido (ninguém avisa que a versão divergiu) |
 | Depois do logout, o próximo usuário vê dados do anterior | O slice do mini app não trata o `loggedOut` |
 | Botão Sair não faz nada depois de reabrir o app | O logout mora num mini app que não foi carregado |
+| Usuário cai no login sem motivo quando várias telas carregam juntas | Renovações em paralelo com refresh token rotativo |
 | App instalado quebra após deploy de mini app | API do SDK mudou sem subir `runtimeVersion` |
 | Aba do mini app cai no `ErrorBoundary` só no emulador Android, em dev | Faltou `adb reverse tcp:<porta> tcp:<porta>` para a porta do mini app |

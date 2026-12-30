@@ -6,7 +6,7 @@ Toda chamada de API fica em um `createAsyncThunk` dentro do duck do **dono da fe
 
 ## Cliente HTTP via `extraArgument`
 
-O host injeta o cliente uma vez; thunks recebem pronto e testes trocam por um mock.
+O host injeta o cliente uma vez; thunks recebem pronto e testes trocam por um mock. Como esse cliente manda o token e o renova quando vence está no [capítulo 9](09-renovacao-de-token.md).
 
 `sdk/src/api/createApi.ts`:
 

@@ -31,7 +31,8 @@ The official docs of Re.Pack, Module Federation and Redux explain each tool on i
 6. Mini apps in separate repositories
 7. TypeScript with aliases (`@/`)
 8. Communication between mini apps
-9. Rules and checklist
+9. Token: who keeps it and who refreshes it
+10. Rules and checklist
 
 ## License
 

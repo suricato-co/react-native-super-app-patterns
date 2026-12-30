@@ -165,7 +165,7 @@ export const logout = createAppThunk('session/logout', async (_: void, { dispatc
 })
 ```
 
-Los ejemplos de este capítulo suponen que el `createApi` del [capítulo 4](04-thunks-api.md#cliente-http-vía-extraargument) también tiene un `post`, con el mismo molde que el `get`.
+Los ejemplos de este capítulo usan un `post` en el `createApi`, además del `get` del [capítulo 4](04-thunks-api.md#cliente-http-vía-extraargument). El `createApi` completo, con el `post` y la renovación de token, está en el [capítulo 9](09-renovacion-de-token.md#1-el-cliente-del-sdk-recibe-las-funciones-de-token).
 
 `sdk/src/ducks/session/session.slice.ts`:
 
@@ -312,9 +312,13 @@ Lo mismo vale para el slice `auth/login` y para cualquier slice con datos del us
 Se puede envolver el reducer raíz y devolver `undefined` en el logout, lo que reinicia todos los slices de una vez:
 
 ```ts
-// ❌ como estándar
-const appReducer = (state: RootState | undefined, action: UnknownAction) => {
-  return rootReducer(loggedOut.match(action) ? undefined : state, action)
+// ❌ como estándar: en el logout, todo slice vuelve a su initialState
+const appReducer = (state: RootState | undefined, action: Action) => {
+  if (loggedOut.match(action)) {
+    return rootReducer(undefined, action)
+  }
+
+  return rootReducer(state, action)
 }
 ```
 
@@ -325,7 +329,7 @@ const appReducer = (state: RootState | undefined, action: UnknownAction) => {
 | Mini app que necesita conservar algo | No lo maneja, o maneja solo una parte | No hay forma |
 | Ver en el código qué pasa en el logout | Una línea en cada slice | Escondido en el reducer raíz |
 
-El reset total parece más seguro porque nadie se olvida. Pero borra cosas que deberían quedarse y le quita la decisión a quien conoce el dato. Para no olvidarse, usa el checklist del [capítulo 9](09-reglas-checklist.md).
+El reset total parece más seguro porque nadie se olvida. Pero borra cosas que deberían quedarse y le quita la decisión a quien conoce el dato. Para no olvidarse, usa el checklist del [capítulo 10](10-reglas-checklist.md).
 
 ### 5. El host cambia de pantalla solo
 
@@ -414,9 +418,9 @@ store.dispatch(
 )
 ```
 
-`clearCredentials` es la función del host que borra el token del Keychain/Keystore.
+`clearCredentials` es la función del host que borra el token del Keychain/Keystore. El módulo completo está en el [capítulo 9](09-renovacion-de-token.md#3-el-host-conecta-el-cliente-al-keychain-y-al-loggedout).
 
-**Por qué en el host:** el Keychain es nativo, y lo nativo es del host (regla 1 del [capítulo 9](09-reglas-checklist.md)). Y el host siempre está cargado. Un efecto que **tiene** que pasar en todo logout no puede depender de que una mini app esté en memoria.
+**Por qué en el host:** el Keychain es nativo, y lo nativo es del host (regla 1 del [capítulo 10](10-reglas-checklist.md)). Y el host siempre está cargado. Un efecto que **tiene** que pasar en todo logout no puede depender de que una mini app esté en memoria.
 
 #### El efecto opcional puede ir en la mini app
 

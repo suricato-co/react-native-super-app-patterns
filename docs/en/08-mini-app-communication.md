@@ -165,7 +165,7 @@ export const logout = createAppThunk('session/logout', async (_: void, { dispatc
 })
 ```
 
-The examples in this chapter assume the `createApi` from [chapter 4](04-thunks-api.md#http-client-via-extraargument) also has a `post`, shaped like `get`.
+The examples in this chapter use a `post` in `createApi`, besides the `get` from [chapter 4](04-thunks-api.md#http-client-via-extraargument). The full `createApi`, with `post` and token refresh, is in [chapter 9](09-token-refresh.md#1-the-sdk-client-receives-the-token-functions).
 
 `sdk/src/ducks/session/session.slice.ts`:
 
@@ -312,9 +312,13 @@ The same goes for the `auth/login` slice and for any slice with user data.
 You can wrap the root reducer and return `undefined` on logout, which resets every slice at once:
 
 ```ts
-// ❌ as the default
-const appReducer = (state: RootState | undefined, action: UnknownAction) => {
-  return rootReducer(loggedOut.match(action) ? undefined : state, action)
+// ❌ as the default: on logout, every slice goes back to its initialState
+const appReducer = (state: RootState | undefined, action: Action) => {
+  if (loggedOut.match(action)) {
+    return rootReducer(undefined, action)
+  }
+
+  return rootReducer(state, action)
 }
 ```
 
@@ -325,7 +329,7 @@ const appReducer = (state: RootState | undefined, action: UnknownAction) => {
 | Mini app that needs to keep something | Does not handle it, or handles only part | No way to |
 | Seeing in the code what happens on logout | One line in each slice | Hidden in the root reducer |
 
-The full reset looks safer because nobody forgets. But it wipes things that should stay and takes the decision away from whoever knows the data. To avoid forgetting, use the checklist in [chapter 9](09-rules-checklist.md).
+The full reset looks safer because nobody forgets. But it wipes things that should stay and takes the decision away from whoever knows the data. To avoid forgetting, use the checklist in [chapter 10](10-rules-checklist.md).
 
 ### 5. The host switches screens on its own
 
@@ -414,9 +418,9 @@ store.dispatch(
 )
 ```
 
-`clearCredentials` is the host function that deletes the token from the Keychain/Keystore.
+`clearCredentials` is the host function that deletes the token from the Keychain/Keystore. The whole module is in [chapter 9](09-token-refresh.md#3-the-host-connects-the-client-to-the-keychain-and-to-loggedout).
 
-**Why in the host:** the Keychain is native, and native belongs to the host (rule 1 in [chapter 9](09-rules-checklist.md)). And the host is always loaded. An effect that **has** to happen on every logout cannot depend on a mini app being in memory.
+**Why in the host:** the Keychain is native, and native belongs to the host (rule 1 in [chapter 10](10-rules-checklist.md)). And the host is always loaded. An effect that **has** to happen on every logout cannot depend on a mini app being in memory.
 
 #### The optional effect can stay in the mini app
 
