@@ -1,4 +1,4 @@
-# 10. Regras e checklist
+# 11. Regras e checklist
 
 ## Regras
 
@@ -6,15 +6,15 @@
 2. Mini app importa só do SDK.
 3. Toda lib usada por host e mini app está na lista de singletons, com subcaminhos.
 4. Host `eager: true`, mini app `eager: false`, `requiredVersion` = versão instalada.
-5. SDK exporta fábricas (`createAppStore`, `createApi`), não instâncias.
+5. SDK exporta fábricas (`createAppStore`, `createApi`), não instâncias. A exceção é o `listenerMiddleware`, uma instância no módulo para todo mundo se inscrever ([capítulo 8](08-comunicacao-entre-mini-apps.md#6-efeitos-colaterais-listener-middleware)).
 6. Estado de mini app entra por `slice.injectInto(rootReducer)`, com nome prefixado.
 7. API só em thunk, dentro do duck do dono.
 8. Seletor derivado usa `createSelector`.
 9. Mudou API do SDK, nativo ou forma da store raiz → sobe o `runtimeVersion`.
 10. Carregue mini apps com `lazy(() => import('cards/App'))` + `Suspense` + `ErrorBoundary` no host, para falha de rede não derrubar o app.
-11. Mini app fala com outro pelo SDK: action, seletor ou listener. Nunca importa, expõe ou despacha pelo nome o duck de outro ([capítulo 8](08-comunicacao-entre-mini-apps.md)).
-12. Token só no cliente HTTP do SDK e no Keychain do host, nunca na store. A renovação mora no `createApi` ([capítulo 9](09-renovacao-de-token.md)).
-13. Reducer só calcula o estado. Regra de "quando" e "se" vai no thunk; efeito quando algo acontece vai no listener; reação a como o estado está vai no `useEffect` ([capítulo 8](08-comunicacao-entre-mini-apps.md#quem-ouve-o-quê-evento-estado-e-as-ferramentas-do-redux)).
+11. Mini app nunca importa nem expõe o duck de outro. Assunto de todos: contrato no SDK ([capítulo 8](08-comunicacao-entre-mini-apps.md)). Assunto de um mini app só: evento documentado por quem dispara ([capítulo 9](09-contratos-diretos.md)).
+12. Token só no cliente HTTP do SDK e no Keychain do host, nunca na store. A renovação mora no `createApi` ([capítulo 10](10-renovacao-de-token.md)).
+13. Reducer só calcula o estado. Regra de "quando" e "se" vai no thunk. Efeito quando algo acontece vai num listener, registrado com `listenerMiddleware.startListening` no topo de um arquivo do duck, nunca num componente.
 
 ## Checklist antes do merge
 
@@ -27,7 +27,9 @@
 - [ ] Algum seletor cria array/objeto novo sem `createSelector`?
 - [ ] Algum componente lê `state.<slice>` direto, em vez de usar o seletor do duck?
 - [ ] Dado global é carregado pelo host e só lido pelos mini apps?
-- [ ] Algum mini app despacha uma action de outro mini app, por import ou pela string do `type`?
+- [ ] Algum mini app importa a action de outro, ou ouve pela string um evento que não está na doc de quem dispara?
+- [ ] Algum listener é registrado dentro de um componente?
+- [ ] O evento novo de um mini app está na doc dele, com o nome do dono (`catalog/...`) e o formato do `payload`?
 - [ ] O slice novo guarda dado do usuário? Então ele trata o `loggedOut`.
 - [ ] Algum thunk trata o 401 ou renova o token sozinho?
 - [ ] Algum slice guarda token?
@@ -51,5 +53,6 @@
 | Botão Sair não faz nada depois de reabrir o app | O logout mora num mini app que não foi carregado |
 | Usuário cai no login sem motivo quando várias telas carregam juntas | Renovações em paralelo com refresh token rotativo |
 | Mini app fica em "carregando" para sempre, ou mostra a tela cedo demais, quando aberto no meio de um carregamento | Copiou um estado global com `addCase` e perdeu um evento que aconteceu antes de ser injetado |
+| Um mini app parou de reagir a um evento depois do deploy de outro | Quem dispara renomeou ou removeu o evento sem disparar o antigo junto por um tempo |
 | App instalado quebra após deploy de mini app | API do SDK mudou sem subir `runtimeVersion` |
 | Aba do mini app cai no `ErrorBoundary` só no emulador Android, em dev | Faltou `adb reverse tcp:<porta> tcp:<porta>` para a porta do mini app |

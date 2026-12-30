@@ -6,7 +6,7 @@ Every API call lives in a `createAsyncThunk` inside the duck of the **feature ow
 
 ## HTTP client via `extraArgument`
 
-The host injects the client once; thunks receive it ready, and tests swap it for a mock. How this client sends the token and refreshes it when it expires is in [chapter 9](09-token-refresh.md).
+The host injects the client once; thunks receive it ready, and tests swap it for a mock. How this client sends the token and refreshes it when it expires is in [chapter 10](10-token-refresh.md).
 
 `sdk/src/api/createApi.ts`:
 

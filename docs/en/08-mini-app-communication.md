@@ -83,6 +83,8 @@ dispatch({ type: 'auth/session/logout' }) // ❌
 
 Of the three, this is the closest to the right answer: **an action as the contract**. What is missing is for the contract to live somewhere everyone imports and that has a version: the SDK.
 
+> This holds for the session, which is global state. An event a mini app publishes for whoever wants to hear it, with the name and the shape written in its docs, is something else: it is the direct contract from [chapter 9](09-direct-contracts.md).
+
 ### 4. An event emitter outside Redux
 
 ```ts
@@ -165,7 +167,7 @@ export const logout = createAppThunk('session/logout', async (_: void, { dispatc
 })
 ```
 
-The examples in this chapter use a `post` in `createApi`, besides the `get` from [chapter 4](04-thunks-api.md#http-client-via-extraargument). The full `createApi`, with `post` and token refresh, is in [chapter 9](09-token-refresh.md#1-the-sdk-client-receives-the-token-functions).
+The examples in this chapter use a `post` in `createApi`, besides the `get` from [chapter 4](04-thunks-api.md#http-client-via-extraargument). The full `createApi`, with `post` and token refresh, is in [chapter 10](10-token-refresh.md#1-the-sdk-client-receives-the-token-functions).
 
 `sdk/src/ducks/session/session.slice.ts`:
 
@@ -329,7 +331,7 @@ const appReducer = (state: RootState | undefined, action: Action) => {
 | Mini app that needs to keep something | Does not handle it, or handles only part | No way to |
 | Seeing in the code what happens on logout | One line in each slice | Hidden in the root reducer |
 
-The full reset looks safer because nobody forgets. But it wipes things that should stay and takes the decision away from whoever knows the data. To avoid forgetting, use the checklist in [chapter 10](10-rules-checklist.md).
+The full reset looks safer because nobody forgets. But it wipes things that should stay and takes the decision away from whoever knows the data. To avoid forgetting, use the checklist in [chapter 11](11-rules-checklist.md).
 
 ### 5. The host switches screens on its own
 
@@ -364,93 +366,93 @@ export const RootNavigator = () => {
 
 A reducer only changes state. Some logout work is not state: deleting the token from the Keychain/Keystore, clearing a disk cache, sending an analytics event. For that, Redux Toolkit has the **listener middleware**: it runs a function when an action goes through.
 
+`sdk/src/store/listenerMiddleware.ts`:
+
+```ts
+import { createListenerMiddleware } from '@reduxjs/toolkit'
+
+// A single instance, at module level: the host and the mini apps subscribe to it.
+export const listenerMiddleware = createListenerMiddleware()
+```
+
 `sdk/src/store/createAppStore.ts`:
 
 ```ts
-import { configureStore, createListenerMiddleware } from '@reduxjs/toolkit'
+import { configureStore } from '@reduxjs/toolkit'
 
 import type { Api } from '../api/createApi'
+import { listenerMiddleware } from './listenerMiddleware'
 import { rootReducer } from './rootReducer'
 
 export const createAppStore = ({ api }: { api: Api }) => {
-  // Created inside the factory: one instance per store, like the store itself.
-  const listener = createListenerMiddleware()
-
   return configureStore({
-    middleware: getDefault => getDefault({ thunk: { extraArgument: { api } } }).prepend(listener.middleware),
+    middleware: getDefault => getDefault({ thunk: { extraArgument: { api } } }).prepend(listenerMiddleware.middleware),
     reducer: rootReducer
   })
 }
 ```
 
-`sdk/src/store/addAppListener.ts`:
+`sdk/src/index.ts`:
 
 ```ts
-import { addListener } from '@reduxjs/toolkit'
-
-import type { AppDispatch, RootState } from './createAppStore'
-
-export const addAppListener = addListener.withTypes<RootState, AppDispatch>()
+export { listenerMiddleware } from './store/listenerMiddleware'
 ```
 
-**Why is the middleware created inside the factory?** For the same reason as the store ([chapter 3](03-store-rtk-duck.md#the-store-lives-in-the-sdk-and-accepts-injected-slices)): a module-level instance would be shared between test stores, and duplicated if the SDK were evaluated twice.
+**Why a module-level instance, and not inside the factory?** So any package can subscribe with `listenerMiddleware.startListening` at the top of a file, with no component and no `dispatch`. Since the SDK is a singleton, the host and the mini apps talk to the same instance, the one installed in the store.
 
-**Why `addListener` instead of `listener.startListening`?** `startListening` needs the middleware instance, which is locked inside the factory. `addListener` is an action: whoever has `dispatch` registers a listener. The host and the mini apps have `dispatch`, and only that.
+**What about the rule "the SDK exports factories, not instances"?** It still holds for the store and the HTTP client, which keep data. `listenerMiddleware` is the exception: it only keeps the list of who wants to hear what. The cost shows up in tests: listeners registered on import apply to every store created in the same test file. If a test needs to start from scratch, use `jest.isolateModules`.
 
 #### The required effect stays in the host
 
 `host/src/App.tsx`:
 
 ```tsx
-import { addAppListener, createApi, createAppStore, loggedOut } from '@my-org/sdk'
+import { createApi, createAppStore, listenerMiddleware, loggedOut } from '@my-org/sdk'
 
 import { clearCredentials } from './auth/credentials'
 
 const store = createAppStore({ api: createApi('https://api.example.com') })
 
-store.dispatch(
-  addAppListener({
-    actionCreator: loggedOut,
-    effect: async () => {
-      await clearCredentials()
-    }
-  })
-)
+listenerMiddleware.startListening({
+  actionCreator: loggedOut,
+  effect: async () => {
+    await clearCredentials()
+  }
+})
 ```
 
-`clearCredentials` is the host function that deletes the token from the Keychain/Keystore. The whole module is in [chapter 9](09-token-refresh.md#3-the-host-connects-the-client-to-the-keychain-and-to-loggedout).
+`clearCredentials` is the host function that deletes the token from the Keychain/Keystore. The whole module is in [chapter 10](10-token-refresh.md#3-the-host-connects-the-client-to-the-keychain-and-to-loggedout).
 
-**Why in the host:** the Keychain is native, and native belongs to the host (rule 1 in [chapter 10](10-rules-checklist.md)). And the host is always loaded. An effect that **has** to happen on every logout cannot depend on a mini app being in memory.
+**Why in the host:** the Keychain is native, and native belongs to the host (rule 1 in [chapter 11](11-rules-checklist.md)). And the host is always loaded. An effect that **has** to happen on every logout cannot depend on a mini app being in memory.
 
 #### The optional effect can stay in the mini app
 
-`mini-app-cards/src/App.tsx`:
+`mini-app-cards/src/ducks/cards/cards.listeners.ts`:
 
-```tsx
-import { useEffect } from 'react'
+```ts
+import { listenerMiddleware, loggedOut } from '@my-org/sdk'
 
-import { addAppListener, loggedOut, useAppDispatch } from '@my-org/sdk'
+import { clearCardImagesCache } from '../../cache/cardImages'
 
-import { clearCardImagesCache } from './cache/cardImages'
-import { CardsScreen } from './screens/CardsScreen'
-
-const App = () => {
-  const dispatch = useAppDispatch()
-
-  useEffect(() => {
-    // dispatch returns the function that removes the listener.
-    return dispatch(addAppListener({ actionCreator: loggedOut, effect: clearCardImagesCache }))
-  }, [dispatch])
-
-  return <CardsScreen />
-}
-
-export default App
+listenerMiddleware.startListening({
+  actionCreator: loggedOut,
+  effect: clearCardImagesCache
+})
 ```
 
-**Why in `useEffect`:** the mini app does not have the store instance, only the `dispatch` from context. And `useEffect` removes the listener when the mini app unmounts, so it is not duplicated each time the tab mounts.
+`mini-app-cards/src/ducks/cards/index.ts`:
 
-**The limit:** the listener only exists after the user opened the tab. If they never opened `cards`, the cache was never created either, and there is nothing to clear. If the effect has to run regardless, it is not optional: it goes to the host.
+```ts
+import './cards.listeners' // subscribes when the duck loads
+
+export { loadCards } from './cards.thunks'
+export { reset, selectCards, selectError, selectStatus } from './cards.slice'
+export type { Card } from './cards.types'
+```
+
+**Why at the top of the file, and not in a component:** the subscription happens once, when the mini app duck loads, together with the slice `injectInto`. It does not depend on a screen being mounted and does not repeat when the tab mounts again.
+
+**The limit:** the listener only exists after the mini app was downloaded. If the user never opened `cards`, the cache was never created either, and there is nothing to clear. If the effect has to run regardless, it is not optional: it goes to the host.
 
 ## From tapping Log out to the login screen
 
@@ -472,194 +474,11 @@ Two things that confuse people:
 - **The reset session does not cause the logout. It is the logout.** Only the `session` slice decides whether the user is logged in. The rest (Keychain, slices, screen) reacts to it.
 - **Resetting the `auth` slice logs nobody out.** The `auth/login` slice only keeps the login screen state. The session is not its own; it writes to it through the SDK `loggedIn` action.
 
-## Who hears what: events, state and the Redux tools
-
-Several pieces have shown up so far: action, `addCase`, thunk, listener, selector. This section puts them together and answers two questions: **what each one is for** and **why a mini app cannot hear another one**.
-
-### A comparison: the apartment building
-
-Think of the app as an apartment building:
-
-| In the building | In the app | On logout |
-|---|---|---|
-| The building itself: front desk, elevator, power | The **host** | Creates the store, has the Keychain |
-| The house rules, with the list of announcements that exist | The **SDK** | Defines the `loggedOut` announcement |
-| The apartments | The **mini apps** | `home`, `auth`, `cards` |
-| An announcement on the speaker: it plays once, whoever is home hears it | An **action** | "The resident left" (`loggedOut`) |
-| The notice board at the front desk: shows how things are now | The **state** | `profile: null` |
-| Each apartment tidies up its own place when it hears the announcement | A **reducer** (`addCase`) | `cards` empties the list |
-| The janitor does a task when they hear an announcement | A **listener** | Delete the token from the Keychain |
-| The building manager with a to-do list: calls companies, checks the board and makes the announcement at the end | A **thunk** | `logout` calls the server and dispatches `loggedOut` |
-| Reading the notice board | A **selector** (`useAppSelector`) | The host sees nobody is logged in and shows the login |
-
-Two details of the comparison hold for the rest of the section:
-
-- **An apartment does not knock on another one's door.** It uses the speaker, and only with the announcements in the house rules.
-- **Whoever arrives later did not hear the announcement, but can read the board.**
-
-### What each piece is for
-
-| Piece | Answers | Can | Cannot | On logout |
-|---|---|---|---|---|
-| **Action** | "What happened?" | Be dispatched by any package that imports from the SDK | Hold logic: it is just `{ type, payload }` | `loggedOut` |
-| **Reducer** (`addCase`) | "What does **my** state look like after this?" | Compute the new state, using pure functions from the duck | Dispatch, call the API, run effects, be `async` | `cards` goes back to `initialState` |
-| **Thunk** | "What to do, in what order and under what condition?" | Read the state, call the API, decide, dispatch actions | Be heard by a reducer: it is a function, not an event | `logout` |
-| **Listener** | "X happened. What effect do I run?" | Run `async` effects and dispatch actions | Hear what happened before it was registered | Delete the Keychain |
-| **Selector** + `useAppSelector` | "How are things now?" | Read the state and render again when it changes | Know that an event happened | `RootNavigator` shows the login |
-
-### Why a mini app cannot hear another one
-
-Three reasons, from the most practical to the most important:
-
-1. **To hear an action, you have to import it, and a mini app does not import from another mini app** ([chapter 1](01-architecture.md#the-import-rule)). The `addCase(logout, ...)` in `cards` would need an `import` from `auth`. The way out of writing the `type` by hand is the invisible contract from [option 3](#3-dispatch-the-action-by-name).
-2. **The other one may not even be loaded.** Mini apps are downloaded when the user opens the tab. An action defined inside `auth` only exists after `auth` is downloaded.
-3. **Nobody needs to hear anybody.** Everyone talks to the same store. Whoever announces dispatches an SDK action, and whoever wants to know hears that action. Neither knows the other exists.
-
-```
-mini app home ── dispatch(logout()) ──► store ──► session reducer   (clears the profile)
-                                          ├────► cards reducer     (clears the cards)
-                                          ├────► host listener     (deletes the Keychain)
-                                          └────► useAppSelector    (the host shows the login)
-```
-
-`home` does not know who hears. `cards` does not know who announced. Both only know the SDK. That is why, when a mini app needs to tell the others about something new, the first step is to **create the action in the SDK**. That is a new export, so it needs a new `runtimeVersion` ([chapter 5](05-versions.md#when-to-bump)).
-
-### The thunk organizes, the reducer only tidies up
-
-The reducer cannot dispatch or call the API, but the thunk can. The "when" and "if" rules live in the thunk:
-
-```ts
-// mini-app-cards/src/ducks/cards/cards.thunks.ts
-export const blockCard = createAppThunk('cards/block', async (cardId: string, { dispatch, getState, extra }) => {
-  const card = selectCardById(getState(), cardId)
-
-  // Rule: do not block a card that is already blocked.
-  if (card?.status === 'blocked') {
-    return
-  }
-
-  await extra.api.post(`/cards/${cardId}/block`)
-
-  // After blocking, reload the list.
-  dispatch(loadCards())
-})
-```
-
-Not every business rule goes in the thunk. It depends on the kind:
-
-| Kind of rule | Example | Where it lives |
-|---|---|---|
-| Computation over the data | Sort, group, pick the highlight | Pure function in the duck, used in the reducer or in a `createSelector` ([chapter 4](04-thunks-api.md#business-rules-stay-in-the-duck)) |
-| When to call, in what order, under what condition | "Do not block twice", "after blocking, reload" | Thunk |
-| Effect when something happens | "On logout, clear the cache" | Listener |
-
-#### An action is an announcement, not an order
-
-A common mistake is the thunk going around telling each package to do its part:
-
-```ts
-// ❌ the thunk gives each one an order
-export const logout = createAppThunk('session/logout', async (_: void, { dispatch }) => {
-  dispatch(resetSession())
-  dispatch(resetCards()) // imported from the cards mini app?
-  dispatch(resetInvestments()) // and when a new mini app is born?
-})
-```
-
-```ts
-// ✅ the thunk makes one announcement, and each one decides what to do
-export const logout = createAppThunk('session/logout', async (_: void, { dispatch, extra }) => {
-  try {
-    await extra.api.post('/logout')
-  } finally {
-    dispatch(loggedOut())
-  }
-})
-```
-
-**Why not the ❌ version:** the SDK would have to know every mini app, and it cannot import from them. And every new mini app would force a change to the thunk.
-
-**Why the ✅ version:** the Redux style guide recommends modeling actions as **events** ("the user logged out"), not as **commands** ("clear the cards"). An event can be heard by as many reducers as needed. A new mini app reacts to logout with an `addCase`, without anyone touching `logout`.
-
-### The trap: whoever arrives later misses the announcement
-
-Imagine a `featureFlags` duck in the SDK, loaded by the host when the app opens with the `fetchFeatureFlags` thunk. It seems natural for `cards` to hear that thunk to show a "loading":
-
-```ts
-// ❌ mini-app-cards: copies another duck's "loading"
-builder
-  .addCase(fetchFeatureFlags.pending, state => {
-    state.status = 'loading'
-  })
-  .addCase(fetchFeatureFlags.fulfilled, state => {
-    state.status = 'idle'
-  })
-```
-
-The problem shows up in the real order of things:
-
-```
-1. the app opens, and the host dispatches fetchFeatureFlags
-2. pending   → the cards slice does not exist yet (nobody opened the tab)
-3. the user opens the Cards tab, and the cards slice is injected
-4. fulfilled → cards sees only this one, without having seen pending
-```
-
-In the building comparison: the announcement played before the resident got home. Depending on when the tab opens, `cards` shows the screen too early or stays "loading" forever. And now there are **two** "loading" values for the same thing, which will end up disagreeing.
-
-**The right way is to read the board.** "Are the flags loading?" is a question about **now**, so the answer comes from the state:
-
-```tsx
-// ✅ mini-app-cards/src/screens/CardsScreen.tsx
-import { selectFeatureFlagsStatus, useAppSelector } from '@my-org/sdk'
-
-export const CardsScreen = () => {
-  const flagsStatus = useAppSelector(selectFeatureFlagsStatus)
-
-  if (flagsStatus !== 'success') {
-    return <ActivityIndicator />
-  }
-
-  return <CardsList />
-}
-```
-
-It works in any order: whether the tab opened before, during or after the load, the selector returns the real situation.
-
-And what if `cards` needs to **do** something when the flags arrive, like loading the cards from an endpoint that depends on a flag? The trigger is still the state, in a `useEffect`:
-
-```tsx
-const flagsStatus = useAppSelector(selectFeatureFlagsStatus)
-const useNewApi = useAppSelector(selectUseNewCardsApi)
-
-useEffect(() => {
-  if (flagsStatus === 'success') {
-    dispatch(loadCards({ useNewApi }))
-  }
-}, [dispatch, flagsStatus, useNewApi])
-```
-
-**And why does `loggedOut` not fall into this trap?** Because its `addCase` only **clears its own data**. If `cards` did not exist when the logout happened, it had no data to clear either. When it is injected, it starts at `initialState`, which is the right state after a logout. Missing this announcement leaves nobody with wrong information.
-
-### Rule of thumb
-
-| I want to... | Tool | Example |
-|---|---|---|
-| Change **my** state because something happened | `addCase` of an SDK action | `loggedOut` → clear the cards |
-| Know how something that is not mine **is** | SDK selector | Are the flags loading? Is the user logged in? |
-| Do something because the state **is** a certain way | `useEffect` reading the selector | Flags ready → load the cards |
-| Do something because an event **happened** | `addAppListener` | Logged out → clear the image cache |
-| Organize calls and "when" and "if" rules | Thunk | Block the card only if it is not blocked |
-
-To choose between `useEffect` and a listener: if the condition can be written by looking **only at the state** ("the flags are ready"), use `useEffect`. If it is "**when** X happens" ("the user just logged out"), use a listener. Looking only at the state, `profile: null` can mean "just logged out" or "never logged in". Only the event tells which.
-
-And the rule that holds for everything: **a reducer never dispatches, never calls the API and never runs an effect.** DevTools re-runs the actions when you travel back in time, and every test creates a new store. An effect inside the reducer would run again in those cases.
-
 ## What changed? Do you need to bump the `runtimeVersion`?
 
 | Change | Bump? | Why |
 |---|---|---|
-| Create `loggedIn`, `loggedOut`, `logout`, `selectIsLoggedIn` and `addAppListener` in the SDK | **Yes** | New SDK export ([chapter 5](05-versions.md#when-to-bump)) |
+| Create `loggedIn`, `loggedOut`, `logout`, `selectIsLoggedIn` and `listenerMiddleware` in the SDK | **Yes** | New SDK export ([chapter 5](05-versions.md#when-to-bump)) |
 | Add the listener middleware to `createAppStore` | **Yes** | Changes the store the APK creates |
 | Move the session from the `auth/session` slice to the SDK `session` | **Yes** | Changes the root store shape |
 | A mini app starts handling `loggedOut` in its own slice | No | The SDK already exports the action |
@@ -700,13 +519,12 @@ Logout is one example. The same paths work for other conversations between mini 
 | Announce that something happened | Action in the SDK; whoever cares handles it in their own slice | Logout, account switch, language change |
 | Read data from another one | The data is global: duck and selector in the SDK | `home` shows the bill total from `cards` |
 | Trigger an effect that is not state | Listener registered by whoever does the effect | Clear a cache, analytics |
+| Announce something that is only its own, for whoever wants to hear | Direct contract: the event documented by the mini app itself ([chapter 9](09-direct-contracts.md)) | A announces that a price changed |
 | Open another one's screen | Host navigation, with route names exported by the SDK | `home` opens the cards tab |
 
 In the last row, the mini app calls `navigation.navigate(routes.cards)`, with `routes` coming from the SDK. React Navigation bubbles the action up to the host navigator, which is the one that has the route.
 
-To choose between `addCase`, a listener, `useEffect` and a selector, see [Who hears what](#who-hears-what-events-state-and-the-redux-tools).
-
-And what never changes: **a mini app imports only from the SDK.** If the communication seems to require importing another mini app, the question is "what here is global?". The answer goes into the SDK.
+And what never changes: **a mini app imports only from the SDK.** If the communication seems to require importing another mini app, the question is "what here is global?". If the answer is "nothing", it is a direct contract ([chapter 9](09-direct-contracts.md)). If it is "this part", it goes into the SDK.
 
 ## Summary
 

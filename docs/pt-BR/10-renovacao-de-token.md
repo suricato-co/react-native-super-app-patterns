@@ -1,4 +1,4 @@
-# 9. Token: quem guarda e quem renova
+# 10. Token: quem guarda e quem renova
 
 O [capítulo 8](08-comunicacao-entre-mini-apps.md) colocou a sessão no SDK e terminou o logout com o `loggedOut`. Falta a pergunta que vem logo depois: **o access token expira. Quem renova, e onde ele fica guardado?**
 
@@ -71,7 +71,7 @@ import * as Keychain from 'react-native-keychain' // ❌
 
 **Por que não:**
 
-- O Keychain é nativo, e nativo é do host (regra 1 do [capítulo 10](10-regras-checklist.md)). O SDK deixa de ser JS puro.
+- O Keychain é nativo, e nativo é do host (regra 1 do [capítulo 11](11-regras-checklist.md)). O SDK deixa de ser JS puro.
 - O teste do cliente passa a precisar de um mock nativo, em vez de funções falsas.
 - O host perde a escolha de onde e como guardar (Keychain com biometria, outra lib, outra política).
 
@@ -240,7 +240,7 @@ export const clearCredentials = async () => {
 `host/src/App.tsx`:
 
 ```tsx
-import { addAppListener, createApi, createAppStore, loggedOut } from '@my-org/sdk'
+import { createApi, createAppStore, listenerMiddleware, loggedOut } from '@my-org/sdk'
 
 import { clearCredentials, getTokens, saveTokens } from './auth/credentials'
 
@@ -253,7 +253,7 @@ const api = createApi('https://api.example.com', {
 
 const store = createAppStore({ api })
 
-store.dispatch(addAppListener({ actionCreator: loggedOut, effect: clearCredentials }))
+listenerMiddleware.startListening({ actionCreator: loggedOut, effect: clearCredentials })
 ```
 
 O listener é o mesmo do [capítulo 8](08-comunicacao-entre-mini-apps.md#o-efeito-obrigatório-fica-no-host). Quando a renovação falha, a cadeia toda já está pronta:

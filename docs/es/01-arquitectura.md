@@ -33,7 +33,7 @@ mini-app ──► sdk ◄── host
 
 **¿Por qué la mini app no importa de otra mini app?** Porque cada una tiene su propio deploy. Si la mini app A depende de la B, publicar la B puede romper la A sin que nadie lo note.
 
-¿Y cuando una mini app necesita que algo pase en otra (el botón Salir de `home` y la sesión de `auth`, por ejemplo)? El [capítulo 8](08-comunicacion-entre-mini-apps.md) muestra el camino.
+¿Y cuando una mini app necesita que algo pase en otra (el botón Salir de `home` y la sesión de `auth`, por ejemplo)? El [capítulo 8](08-comunicacion-entre-mini-apps.md) muestra el camino cuando el tema es de todos, y el [capítulo 9](09-contratos-directos.md), cuando es de una sola mini app.
 
 ## Dónde vive el estado
 
@@ -56,7 +56,7 @@ El SDK define **cómo** es el estado. El host crea la store **una sola vez** y l
 
 **Por qué el código no vive en el host:** la mini app no importa del host. Si el slice de la sesión viviera en el host, la mini app `home` no podría importar el `logout`, ni `cards` el `loggedOut`. El SDK existe para ser el único lugar que todos pueden importar.
 
-**Por qué la instancia no vive en el SDK:** el SDK exporta fábricas, no instancias ([capítulo 3](03-store-rtk-duck.md#la-store-vive-en-el-sdk-y-acepta-slices-inyectados)). La crea el host, porque siempre está cargado y tiene lo nativo que usa la store (el Keychain, por ejemplo, en el [capítulo 9](09-renovacion-de-token.md)).
+**Por qué la instancia no vive en el SDK:** el SDK exporta fábricas, no instancias ([capítulo 3](03-store-rtk-duck.md#la-store-vive-en-el-sdk-y-acepta-slices-inyectados)). La crea el host, porque siempre está cargado y tiene lo nativo que usa la store (el Keychain, por ejemplo, en el [capítulo 10](10-renovacion-de-token.md)).
 
 El SDK también guarda el tema, los componentes y los helpers, pero no es solo eso: es el **contrato** entre el host y las mini apps. Todo lo que más de un paquete necesita importar vive en él.
 

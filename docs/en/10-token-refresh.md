@@ -1,4 +1,4 @@
-# 9. Token: who keeps it and who refreshes it
+# 10. Token: who keeps it and who refreshes it
 
 [Chapter 8](08-mini-app-communication.md) put the session in the SDK and ended logout with `loggedOut`. The question that comes right after is still open: **the access token expires. Who refreshes it, and where is it kept?**
 
@@ -71,7 +71,7 @@ import * as Keychain from 'react-native-keychain' // ❌
 
 **Why not:**
 
-- The Keychain is native, and native belongs to the host (rule 1 in [chapter 10](10-rules-checklist.md)). The SDK stops being pure JS.
+- The Keychain is native, and native belongs to the host (rule 1 in [chapter 11](11-rules-checklist.md)). The SDK stops being pure JS.
 - The client test now needs a native mock, instead of fake functions.
 - The host loses the choice of where and how to store it (Keychain with biometrics, another lib, another policy).
 
@@ -240,7 +240,7 @@ export const clearCredentials = async () => {
 `host/src/App.tsx`:
 
 ```tsx
-import { addAppListener, createApi, createAppStore, loggedOut } from '@my-org/sdk'
+import { createApi, createAppStore, listenerMiddleware, loggedOut } from '@my-org/sdk'
 
 import { clearCredentials, getTokens, saveTokens } from './auth/credentials'
 
@@ -253,7 +253,7 @@ const api = createApi('https://api.example.com', {
 
 const store = createAppStore({ api })
 
-store.dispatch(addAppListener({ actionCreator: loggedOut, effect: clearCredentials }))
+listenerMiddleware.startListening({ actionCreator: loggedOut, effect: clearCredentials })
 ```
 
 The listener is the same one from [chapter 8](08-mini-app-communication.md#the-required-effect-stays-in-the-host). When the refresh fails, the whole chain is already in place:

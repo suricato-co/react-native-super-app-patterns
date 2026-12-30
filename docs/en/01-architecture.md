@@ -33,7 +33,7 @@ mini-app ──► sdk ◄── host
 
 **Why can't a mini app import from another mini app?** Because each one is deployed independently. If mini app A depends on B, publishing B can break A without anyone noticing.
 
-And when a mini app needs something to happen in another one (the `home` Log out button and the `auth` session, for example)? [Chapter 8](08-mini-app-communication.md) shows the path.
+And when a mini app needs something to happen in another one (the `home` Log out button and the `auth` session, for example)? [Chapter 8](08-mini-app-communication.md) shows the path when the subject belongs to everyone, and [chapter 9](09-direct-contracts.md) when it belongs to a single mini app.
 
 ## Where state lives
 
@@ -56,7 +56,7 @@ The SDK defines **what** the state looks like. The host creates the store **once
 
 **Why the code does not live in the host:** a mini app does not import from the host. If the session slice lived in the host, the `home` mini app could not import `logout`, and `cards` could not import `loggedOut`. The SDK exists to be the one place everyone can import.
 
-**Why the instance does not live in the SDK:** the SDK exports factories, not instances ([chapter 3](03-store-rtk-duck.md#the-store-lives-in-the-sdk-and-accepts-injected-slices)). The host creates it, because the host is always loaded and has the native code the store uses (the Keychain, for example, in [chapter 9](09-token-refresh.md)).
+**Why the instance does not live in the SDK:** the SDK exports factories, not instances ([chapter 3](03-store-rtk-duck.md#the-store-lives-in-the-sdk-and-accepts-injected-slices)). The host creates it, because the host is always loaded and has the native code the store uses (the Keychain, for example, in [chapter 10](10-token-refresh.md)).
 
 The SDK also keeps the theme, components and helpers, but that is not all: it is the **contract** between the host and the mini apps. Everything more than one package needs to import lives there.
 

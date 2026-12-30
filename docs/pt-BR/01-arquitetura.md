@@ -33,7 +33,7 @@ mini-app ──► sdk ◄── host
 
 **Por que o mini app não importa de outro mini app?** Porque cada um tem deploy independente. Se o mini app A depende do B, publicar o B pode quebrar o A sem ninguém perceber.
 
-E quando um mini app precisa que algo aconteça em outro (o botão Sair do `home` e a sessão do `auth`, por exemplo)? O [capítulo 8](08-comunicacao-entre-mini-apps.md) mostra o caminho.
+E quando um mini app precisa que algo aconteça em outro (o botão Sair do `home` e a sessão do `auth`, por exemplo)? O [capítulo 8](08-comunicacao-entre-mini-apps.md) mostra o caminho quando o assunto é de todos, e o [capítulo 9](09-contratos-diretos.md), quando é de um mini app só.
 
 ## Onde mora o estado
 
@@ -56,7 +56,7 @@ O SDK define **como** o estado é. O host cria a store **uma vez** e entrega ela
 
 **Por que o código não fica no host:** mini app não importa do host. Se o slice da sessão estivesse no host, o mini app `home` não conseguiria importar o `logout`, nem o `cards` o `loggedOut`. O SDK existe para ser o único lugar que todo mundo pode importar.
 
-**Por que a instância não fica no SDK:** o SDK exporta fábricas, não instâncias ([capítulo 3](03-store-rtk-duck.md#a-store-mora-no-sdk-e-aceita-slices-injetados)). Quem cria é o host, porque é ele que está sempre carregado e que tem o nativo que a store usa (o Keychain, por exemplo, no [capítulo 9](09-renovacao-de-token.md)).
+**Por que a instância não fica no SDK:** o SDK exporta fábricas, não instâncias ([capítulo 3](03-store-rtk-duck.md#a-store-mora-no-sdk-e-aceita-slices-injetados)). Quem cria é o host, porque é ele que está sempre carregado e que tem o nativo que a store usa (o Keychain, por exemplo, no [capítulo 10](10-renovacao-de-token.md)).
 
 O SDK também guarda tema, componentes e helpers, mas não é só isso: ele é o **contrato** entre o host e os mini apps. Tudo que mais de um pacote precisa importar mora nele.
 

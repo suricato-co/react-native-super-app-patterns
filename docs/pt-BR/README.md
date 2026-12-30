@@ -23,8 +23,9 @@ Nunca usou Re.Pack nem montou um super app? Comece pelo capítulo 0.
 6. [Mini apps em repositórios separados](06-repos-separados.md)
 7. [TypeScript com aliases (`@/`)](07-typescript-aliases.md)
 8. [Comunicação entre mini apps](08-comunicacao-entre-mini-apps.md)
-9. [Token: quem guarda e quem renova](09-renovacao-de-token.md)
-10. [Regras e checklist](10-regras-checklist.md)
+9. [Contratos diretos entre mini apps](09-contratos-diretos.md)
+10. [Token: quem guarda e quem renova](10-renovacao-de-token.md)
+11. [Regras e checklist](11-regras-checklist.md)
 
 ## Resumo em 5 linhas
 
