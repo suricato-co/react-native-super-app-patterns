@@ -452,6 +452,26 @@ export default App
 
 **O limite:** o listener só existe depois que o usuário abriu a aba. Se ele nunca abriu o `cards`, o cache também não foi criado, e não há nada para limpar. Se o efeito precisar rodar mesmo assim, ele não é opcional: vai para o host.
 
+## Do toque no Sair até a tela de login
+
+Juntando as peças, o que acontece quando o usuário toca em Sair:
+
+1. O `home` despacha `logout()`.
+2. O thunk chama o `/logout` e, no `finally`, despacha `loggedOut`.
+3. O slice `session` volta para `profile: null`. Cada mini app que trata o `loggedOut` zera o próprio slice.
+4. O listener do host apaga o token do Keychain.
+5. No `RootNavigator`, o `useAppSelector(selectIsLoggedIn)` muda de `true` para `false`, e o componente renderiza de novo.
+6. Agora o `isLoggedIn ? <MainTabs /> : <AuthTab />` escolhe o `AuthTab`. As abas desmontam, e o `auth` carrega.
+
+Ninguém chamou `navigate('Login')`. É a mesma mecânica de um `useAppSelector` que troca um texto na tela, só que aplicada à árvore inteira de navegação.
+
+O login é o mesmo caminho, ao contrário: o `auth` despacha `loggedIn(profile)`, o `selectIsLoggedIn` vira `true`, e o host troca o `AuthTab` pelas `MainTabs`. O `auth` não sabe que existem abas, e o `home` não sabe que existe uma tela de login.
+
+Duas coisas que confundem:
+
+- **A sessão zerada não causa o logout. Ela é o logout.** Quem decide se o usuário está logado é só o slice `session`. O resto (Keychain, slices, tela) reage a ele.
+- **Zerar o slice do `auth` não desloga ninguém.** O slice `auth/login` guarda só o estado da tela de login. A sessão não é dele; ele escreve nela pela action `loggedIn` do SDK.
+
 ## Mudou o quê? Precisa subir o `runtimeVersion`?
 
 | Mudança | Sobe? | Por quê |

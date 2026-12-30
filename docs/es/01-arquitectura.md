@@ -43,7 +43,22 @@ mini-app ──► sdk ◄── host
 | Solo de una mini app | `mini-app-x/src/ducks/<feature>` | lista de tarjetas, cartera de inversiones |
 | Solo del host | `host/src/ducks/<feature>` | onboarding, estado del shell |
 
-> El **código** de los ducks globales vive en el SDK, pero la **instancia** de la store se crea una sola vez en el host. Como el SDK es singleton, todas las mini apps reciben esa misma instancia.
+### Código en el SDK, instancia en el host
+
+"¿El estado global vive en el SDK o en el host?" En los dos, pero cada uno guarda una cosa distinta:
+
+| | Qué es | Dónde vive | Ejemplo |
+|---|---|---|---|
+| **Código** | Slices, actions, thunks, selectores, la fábrica de la store | SDK | `sessionSlice`, `loggedOut`, `selectProfile`, `createAppStore` |
+| **Instancia** | La store en memoria, con los datos del usuario en este momento | Host | `const store = createAppStore(...)`, en el `App.tsx` |
+
+El SDK define **cómo** es el estado. El host crea la store **una sola vez** y la entrega por el `<Provider>`. Las mini apps reciben esa misma store por el contexto de `react-redux`, que es singleton ([capítulo 2](02-singletons.md)).
+
+**Por qué el código no vive en el host:** la mini app no importa del host. Si el slice de la sesión viviera en el host, la mini app `home` no podría importar el `logout`, ni `cards` el `loggedOut`. El SDK existe para ser el único lugar que todos pueden importar.
+
+**Por qué la instancia no vive en el SDK:** el SDK exporta fábricas, no instancias ([capítulo 3](03-store-rtk-duck.md#la-store-vive-en-el-sdk-y-acepta-slices-inyectados)). La crea el host, porque siempre está cargado y tiene lo nativo que usa la store (el Keychain, por ejemplo, en el [capítulo 9](09-renovacion-de-token.md)).
+
+El SDK también guarda el tema, los componentes y los helpers, pero no es solo eso: es el **contrato** entre el host y las mini apps. Todo lo que más de un paquete necesita importar vive en él.
 
 ## El host carga la mini app
 

@@ -452,6 +452,26 @@ export default App
 
 **The limit:** the listener only exists after the user opened the tab. If they never opened `cards`, the cache was never created either, and there is nothing to clear. If the effect has to run regardless, it is not optional: it goes to the host.
 
+## From tapping Log out to the login screen
+
+Putting the pieces together, this is what happens when the user taps Log out:
+
+1. `home` dispatches `logout()`.
+2. The thunk calls `/logout` and, in `finally`, dispatches `loggedOut`.
+3. The `session` slice goes back to `profile: null`. Each mini app that handles `loggedOut` resets its own slice.
+4. The host listener deletes the token from the Keychain.
+5. In `RootNavigator`, `useAppSelector(selectIsLoggedIn)` changes from `true` to `false`, and the component renders again.
+6. Now `isLoggedIn ? <MainTabs /> : <AuthTab />` picks `AuthTab`. The tabs unmount, and `auth` loads.
+
+Nobody called `navigate('Login')`. It is the same mechanism as a `useAppSelector` that swaps a text on screen, applied to the whole navigation tree.
+
+Login is the same path, in reverse: `auth` dispatches `loggedIn(profile)`, `selectIsLoggedIn` becomes `true`, and the host swaps `AuthTab` for `MainTabs`. `auth` does not know there are tabs, and `home` does not know there is a login screen.
+
+Two things that confuse people:
+
+- **The reset session does not cause the logout. It is the logout.** Only the `session` slice decides whether the user is logged in. The rest (Keychain, slices, screen) reacts to it.
+- **Resetting the `auth` slice logs nobody out.** The `auth/login` slice only keeps the login screen state. The session is not its own; it writes to it through the SDK `loggedIn` action.
+
 ## What changed? Do you need to bump the `runtimeVersion`?
 
 | Change | Bump? | Why |

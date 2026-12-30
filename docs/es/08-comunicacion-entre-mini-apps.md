@@ -452,6 +452,26 @@ export default App
 
 **El límite:** el listener solo existe después de que el usuario abrió la pestaña. Si nunca abrió `cards`, el caché tampoco se creó, y no hay nada que limpiar. Si el efecto tiene que ejecutarse igual, no es opcional: va al host.
 
+## Del toque en Salir a la pantalla de login
+
+Juntando las piezas, esto es lo que pasa cuando el usuario toca Salir:
+
+1. `home` despacha `logout()`.
+2. El thunk llama a `/logout` y, en el `finally`, despacha `loggedOut`.
+3. El slice `session` vuelve a `profile: null`. Cada mini app que maneja el `loggedOut` reinicia su propio slice.
+4. El listener del host borra el token del Keychain.
+5. En el `RootNavigator`, el `useAppSelector(selectIsLoggedIn)` cambia de `true` a `false`, y el componente se renderiza de nuevo.
+6. Ahora el `isLoggedIn ? <MainTabs /> : <AuthTab />` elige el `AuthTab`. Las pestañas se desmontan, y `auth` carga.
+
+Nadie llamó a `navigate('Login')`. Es la misma mecánica de un `useAppSelector` que cambia un texto en pantalla, aplicada a todo el árbol de navegación.
+
+El login es el mismo camino, al revés: `auth` despacha `loggedIn(profile)`, el `selectIsLoggedIn` pasa a `true`, y el host cambia el `AuthTab` por las `MainTabs`. `auth` no sabe que existen pestañas, y `home` no sabe que existe una pantalla de login.
+
+Dos cosas que confunden:
+
+- **La sesión reiniciada no causa el logout. Es el logout.** Solo el slice `session` decide si el usuario está logueado. El resto (Keychain, slices, pantalla) reacciona a él.
+- **Reiniciar el slice de `auth` no desloguea a nadie.** El slice `auth/login` guarda solo el estado de la pantalla de login. La sesión no es suya; escribe en ella por la action `loggedIn` del SDK.
+
 ## ¿Qué cambió? ¿Hay que subir el `runtimeVersion`?
 
 | Cambio | ¿Sube? | Por qué |
