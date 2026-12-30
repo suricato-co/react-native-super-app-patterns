@@ -22,7 +22,8 @@ Nunca usou Re.Pack nem montou um super app? Comece pelo capítulo 0.
 5. [Versões: runtimeVersion e requiredVersion](05-versoes.md)
 6. [Mini apps em repositórios separados](06-repos-separados.md)
 7. [TypeScript com aliases (`@/`)](07-typescript-aliases.md)
-8. [Regras e checklist](08-regras-checklist.md)
+8. [Comunicação entre mini apps](08-comunicacao-entre-mini-apps.md)
+9. [Regras e checklist](09-regras-checklist.md)
 
 ## Resumo em 5 linhas
 

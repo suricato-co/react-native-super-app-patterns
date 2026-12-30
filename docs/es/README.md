@@ -22,7 +22,8 @@ Juntar los tres sin romper nada es lo que muestra esta guía, con código.
 5. [Versiones: runtimeVersion y requiredVersion](05-versiones.md)
 6. [Mini apps en repositorios separados](06-repos-separados.md)
 7. [TypeScript con aliases (`@/`)](07-typescript-aliases.md)
-8. [Reglas y checklist](08-reglas-checklist.md)
+8. [Comunicación entre mini apps](08-comunicacion-entre-mini-apps.md)
+9. [Reglas y checklist](09-reglas-checklist.md)
 
 ## Resumen en 5 líneas
 

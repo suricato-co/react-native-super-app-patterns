@@ -30,7 +30,8 @@ The official docs of Re.Pack, Module Federation and Redux explain each tool on i
 5. Versions: runtimeVersion and requiredVersion
 6. Mini apps in separate repositories
 7. TypeScript with aliases (`@/`)
-8. Rules and checklist
+8. Communication between mini apps
+9. Rules and checklist
 
 ## License
 

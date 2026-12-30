@@ -33,6 +33,8 @@ mini-app ──► sdk ◄── host
 
 **Por que o mini app não importa de outro mini app?** Porque cada um tem deploy independente. Se o mini app A depende do B, publicar o B pode quebrar o A sem ninguém perceber.
 
+E quando um mini app precisa que algo aconteça em outro (o botão Sair do `home` e a sessão do `auth`, por exemplo)? O [capítulo 8](08-comunicacao-entre-mini-apps.md) mostra o caminho.
+
 ## Onde mora o estado
 
 | Escopo do estado | Onde fica o código | Exemplo |

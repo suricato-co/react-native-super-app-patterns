@@ -75,7 +75,7 @@ Two different things are often called "API": the **HTTP client** and the **endpo
 ### Mini app API
 
 - The thunk and the slice live in the mini app duck and use the same `extra.api`. The slice is injected when the mini app loads ([chapter 3](03-store-rtk-duck.md#the-mini-app-injects-its-own-slice)).
-- No other package imports that thunk. If another mini app also needs the data, it is global: move the duck to the SDK.
+- No other package imports that thunk. If another mini app also needs the data, it is global: move the duck to the SDK. [Chapter 8](08-mini-app-communication.md) walks through a full case: logout.
 - Changed only the mini app endpoint? No need to bump the `runtimeVersion`. Just publish the mini app again.
 
 ### Mini app that talks to another backend

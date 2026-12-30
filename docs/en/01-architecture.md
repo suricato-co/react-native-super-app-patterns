@@ -33,6 +33,8 @@ mini-app ──► sdk ◄── host
 
 **Why can't a mini app import from another mini app?** Because each one is deployed independently. If mini app A depends on B, publishing B can break A without anyone noticing.
 
+And when a mini app needs something to happen in another one (the `home` Log out button and the `auth` session, for example)? [Chapter 8](08-mini-app-communication.md) shows the path.
+
 ## Where state lives
 
 | State scope | Where the code lives | Example |
