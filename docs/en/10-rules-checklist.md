@@ -14,6 +14,7 @@
 10. Load mini apps with `lazy(() => import('cards/App'))` + `Suspense` + `ErrorBoundary` in the host, so a network failure does not take the app down.
 11. A mini app talks to another through the SDK: action, selector or listener. It never imports, exposes or dispatches by name another one's duck ([chapter 8](08-mini-app-communication.md)).
 12. The token lives only in the SDK HTTP client and in the host Keychain, never in the store. The refresh lives in `createApi` ([chapter 9](09-token-refresh.md)).
+13. A reducer only computes state. "When" and "if" rules go in a thunk; effects when something happens go in a listener; reactions to how the state is go in `useEffect` ([chapter 8](08-mini-app-communication.md#who-hears-what-events-state-and-the-redux-tools)).
 
 ## Checklist before merge
 
@@ -30,6 +31,9 @@
 - [ ] Does the new slice keep user data? Then it handles `loggedOut`.
 - [ ] Does any thunk handle the 401 or refresh the token on its own?
 - [ ] Does any slice keep a token?
+- [ ] Does any reducer dispatch an action, call the API or run an effect?
+- [ ] Does any mini app copy a global state (another duck's "loading", for example) into its own slice with `addCase`, instead of reading the SDK selector?
+- [ ] Is the new action an announcement ("the user logged out"), and not an order to another package ("clear the cards")?
 - [ ] Is an effect that must run on every logout (token, Keychain) in the host, and not in a mini app?
 - [ ] Does any SDK file use `@/` instead of a relative import?
 - [ ] Does any alias point to another package's folder?
@@ -46,5 +50,6 @@
 | After logout, the next user sees the previous user's data | The mini app slice does not handle `loggedOut` |
 | Log out button does nothing after reopening the app | Logout lives in a mini app that was not loaded |
 | User lands on login for no reason when several screens load together | Parallel refreshes with a rotating refresh token |
+| Mini app stays "loading" forever, or shows the screen too early, when opened in the middle of a load | It copied a global state with `addCase` and missed an event that happened before it was injected |
 | Installed app breaks after a mini app deploy | SDK API changed without bumping `runtimeVersion` |
 | Mini app tab falls into the `ErrorBoundary` only on the Android emulator, in dev | Missing `adb reverse tcp:<port> tcp:<port>` for the mini app port |

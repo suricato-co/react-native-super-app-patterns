@@ -472,6 +472,189 @@ Dos cosas que confunden:
 - **La sesión reiniciada no causa el logout. Es el logout.** Solo el slice `session` decide si el usuario está logueado. El resto (Keychain, slices, pantalla) reacciona a él.
 - **Reiniciar el slice de `auth` no desloguea a nadie.** El slice `auth/login` guarda solo el estado de la pantalla de login. La sesión no es suya; escribe en ella por la action `loggedIn` del SDK.
 
+## Quién oye qué: evento, estado y las herramientas de Redux
+
+Hasta aquí aparecieron varias piezas: action, `addCase`, thunk, listener, selector. Esta sección junta todo y responde dos preguntas: **para qué sirve cada una** y **por qué una mini app no puede oír a otra**.
+
+### Una comparación: el edificio
+
+Piensa en la app como un edificio de departamentos:
+
+| En el edificio | En la app | En el logout |
+|---|---|---|
+| El edificio: portería, ascensor, luz | El **host** | Crea la store, tiene el Keychain |
+| El reglamento, con la lista de avisos que existen | El **SDK** | Define el aviso `loggedOut` |
+| Los departamentos | Las **mini apps** | `home`, `auth`, `cards` |
+| Un aviso por el altavoz: suena una vez, lo oye quien está en casa | Una **action** | "El vecino salió" (`loggedOut`) |
+| El cartel de la portería: muestra cómo están las cosas ahora | El **estado** | `profile: null` |
+| Cada departamento ordena su propia casa cuando oye el aviso | Un **reducer** (`addCase`) | `cards` vacía la lista |
+| El conserje hace una tarea cuando oye un aviso | Un **listener** | Borrar el token del Keychain |
+| El administrador con una lista de tareas: llama a empresas, mira el cartel y al final da el aviso | Un **thunk** | El `logout` llama al servidor y despacha `loggedOut` |
+| Mirar el cartel | Un **selector** (`useAppSelector`) | El host ve que nadie está logueado y muestra el login |
+
+Dos detalles de la comparación valen para el resto de la sección:
+
+- **Un departamento no golpea la puerta de otro.** Usa el altavoz, y solo con los avisos del reglamento.
+- **Quien llega después no oyó el aviso, pero puede leer el cartel.**
+
+### Para qué sirve cada cosa
+
+| Pieza | Responde a | Puede | No puede | En el logout |
+|---|---|---|---|---|
+| **Action** | "¿Qué pasó?" | Ser despachada por cualquier paquete que importe del SDK | Tener lógica: es solo `{ type, payload }` | `loggedOut` |
+| **Reducer** (`addCase`) | "¿Cómo queda **mi** estado después de esto?" | Calcular el estado nuevo, usando funciones puras del duck | Despachar, llamar a la API, correr efectos, ser `async` | `cards` vuelve al `initialState` |
+| **Thunk** | "¿Qué hacer, en qué orden y con qué condición?" | Leer el estado, llamar a la API, decidir, despachar actions | Ser oído por un reducer: es una función, no un evento | El `logout` |
+| **Listener** | "Pasó X. ¿Qué efecto corro?" | Correr efectos `async` y despachar actions | Oír lo que pasó antes de registrarse | Borrar el Keychain |
+| **Selector** + `useAppSelector` | "¿Cómo está ahora?" | Leer el estado y renderizar de nuevo cuando cambia | Saber que pasó un evento | El `RootNavigator` muestra el login |
+
+### Por qué una mini app no puede oír a otra
+
+Tres motivos, del más práctico al más importante:
+
+1. **Para oír una action hay que importarla, y una mini app no importa de otra mini app** ([capítulo 1](01-arquitectura.md#la-regla-de-importación)). El `addCase(logout, ...)` de `cards` necesitaría un `import` de `auth`. La salida de escribir el `type` a mano es el contrato invisible de la [opción 3](#3-despachar-la-action-por-el-nombre).
+2. **La otra puede ni estar cargada.** Las mini apps se descargan cuando el usuario abre la pestaña. Una action definida dentro de `auth` solo existe después de que `auth` se descarga.
+3. **Nadie necesita oír a nadie.** Todos hablan con la misma store. Quien avisa despacha una action del SDK, y quien quiere enterarse oye esa action. Ninguno sabe que el otro existe.
+
+```
+mini app home ── dispatch(logout()) ──► store ──► reducer de session   (borra el perfil)
+                                          ├────► reducer de cards     (borra las tarjetas)
+                                          ├────► listener del host    (borra el Keychain)
+                                          └────► useAppSelector       (el host muestra el login)
+```
+
+`home` no sabe quién oye. `cards` no sabe quién avisó. Las dos solo conocen el SDK. Por eso, cuando una mini app necesita avisar a las otras de algo nuevo, el primer paso es **crear la action en el SDK**. Es un export nuevo, así que pide un `runtimeVersion` nuevo ([capítulo 5](05-versiones.md#cuándo-subirlo)).
+
+### El thunk organiza, el reducer solo ordena
+
+El reducer no puede despachar ni llamar a la API, pero el thunk sí. En el thunk viven las reglas de "cuándo" y "si":
+
+```ts
+// mini-app-cards/src/ducks/cards/cards.thunks.ts
+export const blockCard = createAppThunk('cards/block', async (cardId: string, { dispatch, getState, extra }) => {
+  const card = selectCardById(getState(), cardId)
+
+  // Regla: no bloquea una tarjeta que ya está bloqueada.
+  if (card?.status === 'blocked') {
+    return
+  }
+
+  await extra.api.post(`/cards/${cardId}/block`)
+
+  // Después de bloquear, recarga la lista.
+  dispatch(loadCards())
+})
+```
+
+No toda regla de negocio va en el thunk. Depende del tipo:
+
+| Tipo de regla | Ejemplo | Dónde vive |
+|---|---|---|
+| Cálculo sobre los datos | Ordenar, agrupar, elegir el destacado | Función pura en el duck, usada en el reducer o en un `createSelector` ([capítulo 4](04-thunks-api.md#la-regla-de-negocio-vive-en-el-duck)) |
+| Cuándo llamar, en qué orden, con qué condición | "No bloquea dos veces", "después de bloquear, recarga" | Thunk |
+| Efecto cuando algo pasa | "Al salir, borra el caché" | Listener |
+
+#### La action es un aviso, no una orden
+
+Un error común es que el thunk salga mandando a cada paquete a hacer su parte:
+
+```ts
+// ❌ el thunk le da una orden a cada uno
+export const logout = createAppThunk('session/logout', async (_: void, { dispatch }) => {
+  dispatch(resetSession())
+  dispatch(resetCards()) // ¿importado de la mini app cards?
+  dispatch(resetInvestments()) // ¿y cuando nazca una mini app nueva?
+})
+```
+
+```ts
+// ✅ el thunk da un aviso, y cada uno decide qué hacer
+export const logout = createAppThunk('session/logout', async (_: void, { dispatch, extra }) => {
+  try {
+    await extra.api.post('/logout')
+  } finally {
+    dispatch(loggedOut())
+  }
+})
+```
+
+**Por qué no la versión ❌:** el SDK tendría que conocer todas las mini apps, y no puede importar de ellas. Y cada mini app nueva obligaría a cambiar el thunk.
+
+**Por qué sí la versión ✅:** la guía de estilo de Redux recomienda modelar las actions como **eventos** ("el usuario salió"), y no como **comandos** ("borra las tarjetas"). Un evento puede ser oído por todos los reducers que haga falta. Una mini app nueva reacciona al logout con un `addCase`, sin que nadie toque el `logout`.
+
+### La trampa: quien llega después pierde el aviso
+
+Imagina un duck `featureFlags` en el SDK, que el host carga al abrir la app con el thunk `fetchFeatureFlags`. Parece natural que `cards` oiga ese thunk para mostrar un "cargando":
+
+```ts
+// ❌ mini-app-cards: copia el "cargando" de otro duck
+builder
+  .addCase(fetchFeatureFlags.pending, state => {
+    state.status = 'loading'
+  })
+  .addCase(fetchFeatureFlags.fulfilled, state => {
+    state.status = 'idle'
+  })
+```
+
+El problema aparece en el orden real de las cosas:
+
+```
+1. la app abre, y el host despacha fetchFeatureFlags
+2. pending   → el slice de cards todavía no existe (nadie abrió la pestaña)
+3. el usuario abre la pestaña Tarjetas, y el slice de cards se inyecta
+4. fulfilled → cards ve solo este, sin haber visto el pending
+```
+
+En la comparación del edificio: el aviso sonó antes de que el vecino llegara. Según cuándo se abra la pestaña, `cards` muestra la pantalla antes de tiempo o se queda "cargando" para siempre. Y ahora hay **dos** "cargando" para lo mismo, que terminarán no coincidiendo.
+
+**Lo correcto es leer el cartel.** "¿Las flags están cargando?" es una pregunta sobre **ahora**, así que la respuesta viene del estado:
+
+```tsx
+// ✅ mini-app-cards/src/screens/CardsScreen.tsx
+import { selectFeatureFlagsStatus, useAppSelector } from '@my-org/sdk'
+
+export const CardsScreen = () => {
+  const flagsStatus = useAppSelector(selectFeatureFlagsStatus)
+
+  if (flagsStatus !== 'success') {
+    return <ActivityIndicator />
+  }
+
+  return <CardsList />
+}
+```
+
+Funciona en cualquier orden: si la pestaña se abrió antes, durante o después de la carga, el selector devuelve la situación real.
+
+¿Y si `cards` necesita **hacer** algo cuando llegan las flags, como cargar las tarjetas de un endpoint que depende de una flag? El disparador sigue siendo el estado, en un `useEffect`:
+
+```tsx
+const flagsStatus = useAppSelector(selectFeatureFlagsStatus)
+const useNewApi = useAppSelector(selectUseNewCardsApi)
+
+useEffect(() => {
+  if (flagsStatus === 'success') {
+    dispatch(loadCards({ useNewApi }))
+  }
+}, [dispatch, flagsStatus, useNewApi])
+```
+
+**¿Y por qué el `loggedOut` no cae en esta trampa?** Porque su `addCase` solo **borra su propio dato**. Si `cards` no existía cuando pasó el logout, tampoco tenía datos que borrar. Cuando se inyecte, empieza en el `initialState`, que es el estado correcto después de un logout. Perder este aviso no deja a nadie con información equivocada.
+
+### La regla práctica
+
+| Quiero... | Herramienta | Ejemplo |
+|---|---|---|
+| Cambiar **mi** estado porque algo pasó | `addCase` de una action del SDK | `loggedOut` → borra las tarjetas |
+| Saber cómo **está** algo que no es mío | Selector del SDK | ¿Las flags están cargando? ¿El usuario está logueado? |
+| Hacer algo porque el estado **está** de cierta forma | `useEffect` leyendo el selector | Flags listas → carga las tarjetas |
+| Hacer algo porque un evento **pasó** | `addAppListener` | Salió → borra el caché de imágenes |
+| Organizar llamadas y reglas de "cuándo" y "si" | Thunk | Bloquear la tarjeta solo si no está bloqueada |
+
+Para elegir entre `useEffect` y listener: si la condición se escribe mirando **solo el estado** ("las flags están listas"), usa `useEffect`. Si es "**cuando** pase X" ("el usuario acaba de salir"), usa listener. Mirando solo el estado, `profile: null` puede ser "salió ahora" o "nunca entró". Solo el evento dice cuál de los dos.
+
+Y la regla que vale para todo: **un reducer nunca despacha, nunca llama a la API y nunca corre un efecto.** DevTools vuelve a ejecutar las actions cuando viajas en el tiempo, y cada prueba crea una store nueva. Un efecto dentro del reducer volvería a correr en esos casos.
+
 ## ¿Qué cambió? ¿Hay que subir el `runtimeVersion`?
 
 | Cambio | ¿Sube? | Por qué |
@@ -520,6 +703,8 @@ El logout es un ejemplo. Los mismos caminos sirven para otras conversaciones ent
 | Abrir la pantalla de otra | Navegación del host, con los nombres de ruta exportados por el SDK | `home` abre la pestaña de tarjetas |
 
 En la última fila, la mini app llama a `navigation.navigate(routes.cards)`, con `routes` viniendo del SDK. React Navigation sube la acción hasta el navigator del host, que es quien tiene la ruta.
+
+Para elegir entre `addCase`, listener, `useEffect` y selector, mira [Quién oye qué](#quién-oye-qué-evento-estado-y-las-herramientas-de-redux).
 
 Y lo que nunca cambia: **la mini app importa solo del SDK.** Si la comunicación parece exigir importar otra mini app, la pregunta es "¿qué de esto es global?". La respuesta va al SDK.
 

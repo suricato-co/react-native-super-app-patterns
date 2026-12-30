@@ -14,6 +14,7 @@
 10. Carregue mini apps com `lazy(() => import('cards/App'))` + `Suspense` + `ErrorBoundary` no host, para falha de rede não derrubar o app.
 11. Mini app fala com outro pelo SDK: action, seletor ou listener. Nunca importa, expõe ou despacha pelo nome o duck de outro ([capítulo 8](08-comunicacao-entre-mini-apps.md)).
 12. Token só no cliente HTTP do SDK e no Keychain do host, nunca na store. A renovação mora no `createApi` ([capítulo 9](09-renovacao-de-token.md)).
+13. Reducer só calcula o estado. Regra de "quando" e "se" vai no thunk; efeito quando algo acontece vai no listener; reação a como o estado está vai no `useEffect` ([capítulo 8](08-comunicacao-entre-mini-apps.md#quem-ouve-o-quê-evento-estado-e-as-ferramentas-do-redux)).
 
 ## Checklist antes do merge
 
@@ -30,6 +31,9 @@
 - [ ] O slice novo guarda dado do usuário? Então ele trata o `loggedOut`.
 - [ ] Algum thunk trata o 401 ou renova o token sozinho?
 - [ ] Algum slice guarda token?
+- [ ] Algum reducer despacha action, chama a API ou roda efeito?
+- [ ] Algum mini app copia num slice próprio um estado global (o "carregando" de outro duck, por exemplo) com `addCase`, em vez de ler o seletor do SDK?
+- [ ] A action nova é um aviso ("o usuário saiu"), e não uma ordem para outro pacote ("zere os cartões")?
 - [ ] Efeito que precisa rodar em todo logout (token, Keychain) está no host, e não num mini app?
 - [ ] Algum arquivo do SDK usa `@/` em vez de import relativo?
 - [ ] Algum alias aponta para a pasta de outro pacote?
@@ -46,5 +50,6 @@
 | Depois do logout, o próximo usuário vê dados do anterior | O slice do mini app não trata o `loggedOut` |
 | Botão Sair não faz nada depois de reabrir o app | O logout mora num mini app que não foi carregado |
 | Usuário cai no login sem motivo quando várias telas carregam juntas | Renovações em paralelo com refresh token rotativo |
+| Mini app fica em "carregando" para sempre, ou mostra a tela cedo demais, quando aberto no meio de um carregamento | Copiou um estado global com `addCase` e perdeu um evento que aconteceu antes de ser injetado |
 | App instalado quebra após deploy de mini app | API do SDK mudou sem subir `runtimeVersion` |
 | Aba do mini app cai no `ErrorBoundary` só no emulador Android, em dev | Faltou `adb reverse tcp:<porta> tcp:<porta>` para a porta do mini app |

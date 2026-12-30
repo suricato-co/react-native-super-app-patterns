@@ -14,6 +14,7 @@
 10. Carga las mini apps con `lazy(() => import('cards/App'))` + `Suspense` + `ErrorBoundary` en el host, para que una falla de red no tumbe la app.
 11. Una mini app habla con otra por el SDK: action, selector o listener. Nunca importa, expone ni despacha por el nombre el duck de otra ([capítulo 8](08-comunicacion-entre-mini-apps.md)).
 12. El token solo vive en el cliente HTTP del SDK y en el Keychain del host, nunca en la store. La renovación vive en el `createApi` ([capítulo 9](09-renovacion-de-token.md)).
+13. Un reducer solo calcula el estado. Las reglas de "cuándo" y "si" van en el thunk; los efectos cuando algo pasa van en el listener; las reacciones a cómo está el estado van en el `useEffect` ([capítulo 8](08-comunicacion-entre-mini-apps.md#quién-oye-qué-evento-estado-y-las-herramientas-de-redux)).
 
 ## Checklist antes del merge
 
@@ -30,6 +31,9 @@
 - [ ] ¿El slice nuevo guarda datos del usuario? Entonces maneja el `loggedOut`.
 - [ ] ¿Algún thunk maneja el 401 o renueva el token por su cuenta?
 - [ ] ¿Algún slice guarda un token?
+- [ ] ¿Algún reducer despacha una action, llama a la API o corre un efecto?
+- [ ] ¿Alguna mini app copia en su propio slice un estado global (el "cargando" de otro duck, por ejemplo) con `addCase`, en vez de leer el selector del SDK?
+- [ ] ¿La action nueva es un aviso ("el usuario salió"), y no una orden para otro paquete ("borra las tarjetas")?
 - [ ] ¿El efecto que tiene que correr en todo logout (token, Keychain) está en el host, y no en una mini app?
 - [ ] ¿Algún archivo del SDK usa `@/` en vez de un import relativo?
 - [ ] ¿Algún alias apunta a la carpeta de otro paquete?
@@ -46,5 +50,6 @@
 | Después del logout, el siguiente usuario ve datos del anterior | El slice de la mini app no maneja `loggedOut` |
 | El botón Salir no hace nada después de reabrir la app | El logout vive en una mini app que no se cargó |
 | El usuario cae en el login sin motivo cuando varias pantallas cargan juntas | Renovaciones en paralelo con refresh token rotativo |
+| La mini app se queda "cargando" para siempre, o muestra la pantalla antes de tiempo, cuando se abre en medio de una carga | Copió un estado global con `addCase` y perdió un evento que pasó antes de inyectarse |
 | La app instalada se rompe tras el deploy de una mini app | la API del SDK cambió sin subir `runtimeVersion` |
 | La pestaña de la mini app cae en el `ErrorBoundary` solo en el emulador Android, en dev | Faltó `adb reverse tcp:<puerto> tcp:<puerto>` para el puerto de la mini app |
